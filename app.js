@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca «La mia posizione»)'}, mode='main', run=0;
+let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca 📍)'}, mode='main', run=0;
 const URL_G=g=>`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=json`;
 async function tle(group,force){
   const c=store.get('gp-'+group);

@@ -64,11 +64,11 @@ const SkyMap=(()=>{
     const path=pts=>{g.beginPath(); let pen=false; for(const v of pts){const p=proj(v); if(!p){pen=false; continue;} pen?g.lineTo(...p):g.moveTo(...p); pen=true;} g.stroke();};
     const date=sel?sel.top.t:when||new Date(), sky=objects(date);
     g.font='12px sans-serif'; g.textAlign='center';
-    g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2b3d66'; for(const l of sky.lines) path(l);
-    g.fillStyle=red?'#8a211b':'#6c7fb0'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
+    g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2a5f8f'; for(const l of sky.lines) path(l);
+    g.fillStyle=red?'#8a211b':'#6fa6d4'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
     // orizzonte e punti cardinali
-    g.strokeStyle=col('#3f8f5f'); g.lineWidth=2; path(Array.from({length:73},(_,i)=>vec(i*5,0)));
-    g.fillStyle=col('#7fd39a'); g.font='bold 16px sans-serif';
+    g.strokeStyle=col('#F57C20'); g.lineWidth=2; path(Array.from({length:73},(_,i)=>vec(i*5,0)));
+    g.fillStyle=col('#F57C20'); g.font='bold 16px sans-serif';
     ['N','NE','E','SE','S','SO','O','NO'].forEach((t,i)=>{const p=proj(vec(i*45,0)); if(p) g.fillText(t,p[0],p[1]+18);});
     g.font='12px sans-serif';
     let near=null; const mid=(p,n)=>{const d=Math.hypot(p[0]-W/2,p[1]-H/2); if(n && d<45 && (!near||d<near.d)) near={d,n};};
@@ -76,7 +76,7 @@ const SkyMap=(()=>{
     for(const o of sky.objs){
       const p=proj(o.v); if(!p) continue;
       g.globalAlpha=o.v[2]<0?0.3:1;
-      dotAt(p, o.star?Math.max(0.6,(5.2-o.m)*0.65):o.size, col(o.star?'#fff':'#ffd27f'));
+      dotAt(p, o.star?Math.max(0.6,(5.2-o.m)*0.65):o.size, col(o.star?'#fff':'#FFB066'));
       if(o.n){g.fillText(o.n,p[0],p[1]-7); mid(p,o.n);}
       g.globalAlpha=1;
     }
@@ -86,15 +86,15 @@ const SkyMap=(()=>{
       const q=sample(s.rec,date,obs); if(!q || q.el<0) continue;
       const p=proj(vec(q.az,q.el)); if(!p) continue;
       const lit=sunlit(q), starlink=s.name.startsWith('STARLINK'), name=nice(s);
-      dotAt(p, starlink?2:4, lit?col('#7cffd4'):col('#56657a'));
+      dotAt(p, starlink?2:4, lit?col('#FF8F33'):col('#6b7f93'));
       if(!starlink){g.fillText(name+(lit?'':' (in ombra)'),p[0],p[1]-8);}
       mid(p,name);
     }
     if(sel){
-      g.strokeStyle=col('#7cc4ff'); g.lineWidth=3; path(sel.track.map(q=>vec(q.az,q.el)));
+      g.strokeStyle=col('#F57C20'); g.lineWidth=3; path(sel.track.map(q=>vec(q.az,q.el)));
       const v=vec(sel.top.az,sel.top.el), p=proj(v);
       if(!p || p[0]<0||p[0]>W||p[1]<0||p[1]>H){ // freccia verso il passaggio scelto
-        const a=Math.atan2(-dot3(v,u),dot3(v,r)); g.save(); g.translate(W/2,H/2); g.rotate(a); g.fillStyle=col('#7cc4ff');
+        const a=Math.atan2(-dot3(v,u),dot3(v,r)); g.save(); g.translate(W/2,H/2); g.rotate(a); g.fillStyle=col('#F57C20');
         g.beginPath(); g.moveTo(90,0); g.lineTo(66,-12); g.lineTo(66,12); g.fill(); g.restore();
       }
     }
