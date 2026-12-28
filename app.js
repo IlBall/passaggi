@@ -1,14 +1,14 @@
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca «La mia posizione»)'}, mode='main', run=0;
-const URL_G=g=>`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`;
+const URL_G=g=>`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=json`;
 async function tle(group,force){
-  const c=store.get('tle-'+group);
+  const c=store.get('gp-'+group);
   if(c && !force && Date.now()-c.at<2*36e5) return c; // CelesTrak aggiorna circa ogni 2 ore
   try{
     const r=await fetch(URL_G(group)); const text=await r.text();
-    if(!r.ok || !text.includes('\n1 ')) throw new Error('risposta non valida');
-    const n={at:Date.now(),text}; store.set('tle-'+group,n); return n; // se la rete manca si usa la copia salvata
+    if(!r.ok || !text.startsWith('[')) throw new Error('risposta non valida');
+    const n={at:Date.now(),text}; store.set('gp-'+group,n); return n; // se la rete manca si usa la copia salvata
   }catch(e){ if(c) return c; throw e; }
 }
 const hm=d=>d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -64,7 +64,7 @@ async function refresh(){
   try{
     const data=[], got={};
     for(const g of ['stations','visual','last-30-days']){
-      try{const d=await tle(g); data.push(d); got[g]=parseTle(d.text);}catch(e){got[g]=[]; if(g!=='last-30-days') throw e;}
+      try{const d=await tle(g); data.push(d); got[g]=parseGp(d.text);}catch(e){got[g]=[]; if(g!=='last-30-days') throw e;}
     }
     const main=got.stations.filter(s=>[25544,48274].includes(s.id)).concat(got.visual.filter(s=>s.id===20580));
     // veicoli in volo (i moduli agganciati vengono scartati più sotto)
@@ -107,7 +107,7 @@ function tab(n){
 }
 $('tabSky').onclick=()=>tab('sky'); $('tabPass').onclick=()=>tab('passes');
 function savedInfo(){
-  const at=['stations','visual','last-30-days'].map(g=>store.get('tle-'+g)).map(c=>c&&c.at);
+  const at=['stations','visual','last-30-days'].map(g=>store.get('gp-'+g)).map(c=>c&&c.at);
   $('saved').textContent=at.every(Boolean)?`Dati salvati sul telefono il ${new Date(Math.min(...at)).toLocaleString('it-IT')}.`:'Nessun dato completo salvato sul telefono.';
 }
 $('save').onclick=async()=>{
@@ -117,7 +117,7 @@ $('save').onclick=async()=>{
     for(const g of ['stations','visual','last-30-days']){
       const d=await tle(g,true);
       if(d.at<start) throw new Error('rete non disponibile');
-      if(!store.get('tle-'+g)) throw new Error('spazio insufficiente');
+      if(!store.get('gp-'+g)) throw new Error('spazio insufficiente');
     }
     if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist().catch(()=>{});
     savedInfo(); $('saved').textContent+=' Pronto per l\'uso offline.'; refresh();

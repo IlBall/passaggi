@@ -63,10 +63,7 @@ function passesFor(sat, windows, obs){
   }
   return out;
 }
-function parseTle(text){
-  const l=text.split(/\r?\n/).map(s=>s.trimEnd()).filter(Boolean), out=[];
-  for(let i=0;i+2<l.length;i++) if(l[i+1].startsWith('1 ') && l[i+2].startsWith('2 ')){
-    out.push({name:l[i].trim(), id:+l[i+1].slice(2,7), launch:l[i+1].slice(9,14), rec:satellite.twoline2satrec(l[i+1],l[i+2])}); i+=2;
-  }
-  return out;
+// formato JSON (OMM): il vecchio TLE non può contenere i numeri di catalogo oltre 99999
+function parseGp(text){
+  return JSON.parse(text).map(o=>({name:o.OBJECT_NAME, id:+o.NORAD_CAT_ID, launch:String(o.OBJECT_ID).slice(0,8), rec:satellite.json2satrec(o)}));
 }
