@@ -38,18 +38,65 @@ dialog input{flex:1;min-width:0} .wide{width:100%;margin-top:6px} #msg{margin:8p
 select{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;font-size:16px}
 #scrub{flex:1;accent-color:var(--orange)} .fav{display:flex;gap:6px;margin-bottom:6px} .fav button:first-child{flex:1;text-align:left}
 .cal{margin-top:8px}
-#info{position:absolute;left:10px;right:10px;bottom:10px;margin:0;pointer-events:none}
+/* comandi a misura di dito */
+body{-webkit-user-select:none;user-select:none} input{-webkit-user-select:text;user-select:text}
+button{min-height:48px;touch-action:manipulation} button:active{transform:scale(.96)}
+header button,.x{width:48px;height:48px;min-width:48px;padding:0;flex:none}
+input{min-height:48px} nav button{min-height:54px;font-size:13px}
+#wrap{margin:0 -14px} #map{height:calc(100vh - 160px);height:calc(100dvh - 148px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:380px;border:0;border-radius:0;display:block}
+#what{top:10px;bottom:auto;right:86px;margin:0}
+#fabs{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:10px}
+#fabs button{width:64px;height:64px;padding:0;border-radius:20px;background:#0F2A45e6;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#fabs button.on{background:var(--orange)} #fabs i{font-style:normal;font-size:22px;line-height:1.2} body.red #fabs button{background:var(--card)}
+#dock{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#dock>div{pointer-events:auto}
+#hint{align-self:center;background:#071829cc;border-radius:14px;padding:6px 12px;font-size:13px;color:var(--dim);text-align:center;pointer-events:none!important} #hint:empty{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.col{display:block} #gName{font-size:19px} #gTurn{color:var(--orange);font-size:17px;font-weight:600}
+.scrubrow{display:flex;gap:12px;align-items:center;margin-top:6px}
+#scrub{-webkit-appearance:none;appearance:none;flex:1;height:44px;background:transparent;border:0;padding:0}
+#scrub::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;background:var(--orange);border:3px solid #fff}
+dialog.sheet{margin:auto auto 0;width:100%;max-width:520px;max-height:82vh;max-height:82dvh;border-radius:24px 24px 0 0;border-bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+dialog.sheet[open]{display:flex;flex-direction:column;gap:10px}
+.sheet .row{align-items:center;margin:0} .sheet input{width:100%;flex:none}
+#chips{display:flex;gap:8px;overflow-x:auto;flex:none} #chips button{flex:none}
+#findlist{overflow-y:auto;min-height:0;height:52vh;-webkit-overflow-scrolling:touch}
+#findlist button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border-radius:14px;min-height:56px;margin-bottom:8px;font-size:17px}
+#findlist small{color:var(--dim);font-size:13px;font-weight:400;text-align:right} #findlist button.below{opacity:.55}
 [hidden]{display:none!important}
 </style></head><body>
 <header><img src="logo.svg" alt=""><div><h1>Scia</h1><div class="dim" id="loc"></div></div><button id="gps" aria-label="Imposta la posizione">📍</button><button id="red" aria-label="Luce rossa">🌙</button></header>
 <section id="sky">
- <div class="bar"><button id="gyro">🧭 Segui il telefono</button><button id="nowbtn" hidden>Torna ad adesso</button></div>
- <div class="bar"><label class="dim">Cielo del <input type="datetime-local" id="when"></label></div>
- <div class="bar"><select id="find" aria-label="Cerca nel cielo"><option value="">🔎 Cerca e guidami…</option></select></div>
- <div id="anim" class="panel" hidden><div class="row"><b id="animName"></b><b id="animTime"></b></div><div class="bar"><button id="play">▶︎</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Momento del passaggio"></div></div>
- <div class="dim" id="hint">Trascina per muoverti, pizzica per ingrandire.</div>
- <div id="wrap"><canvas id="map"></canvas><div id="what"></div><div id="info" class="panel" hidden></div></div>
+ <div id="wrap">
+  <canvas id="map"></canvas>
+  <div id="what"></div>
+  <div id="fabs">
+   <button id="findbtn"><i>🔎</i>Cerca</button>
+   <button id="gyro"><i>🧭</i>Segui</button>
+   <button id="timebtn"><i>🕒</i>Ora</button>
+   <button id="nowbtn" hidden><i>↩︎</i>Adesso</button>
+  </div>
+  <div id="dock">
+   <div id="hint"></div>
+   <div id="guide" class="card" hidden><div><b id="gName"></b><div id="gTurn"></div></div><button id="gClose" class="x" aria-label="Smetti di guidare">✕</button></div>
+   <div id="info" class="card" hidden></div>
+   <div id="anim" class="card col" hidden><div class="row"><b id="animName"></b><b id="animTime"></b></div><div class="scrubrow"><button id="play" class="x">▶︎</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Momento del passaggio"></div></div>
+  </div>
+ </div>
 </section>
+<dialog id="findDlg" class="sheet">
+ <div class="row"><b>Cosa vuoi trovare?</b><button class="x" data-close aria-label="Chiudi">✕</button></div>
+ <input id="findq" type="search" placeholder="Scrivi un nome" autocomplete="off">
+ <div id="chips"></div>
+ <div id="findlist"></div>
+</dialog>
+<dialog id="timeDlg" class="sheet">
+ <div class="row"><b>Quando?</b><button class="x" data-close aria-label="Chiudi">✕</button></div>
+ <input type="datetime-local" id="when" aria-label="Giorno e ora del cielo">
+ <button id="timenow" class="wide">Adesso</button>
+ <button class="wide on" data-close>Mostra il cielo</button>
+</dialog>
 <section id="passes" hidden>
  <div class="panel"><div class="bar"><button id="save">⬇︎ Salva per l'offline</button></div><div class="dim" id="saved"></div></div>
  <div class="bar"><button id="main" class="on">In evidenza</button><button id="bright">Tutti i luminosi</button></div>

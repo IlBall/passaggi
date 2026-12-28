@@ -24,17 +24,18 @@ const SkyMap=(()=>{
       }
       if(offset===null){ say('hint','Tieni il telefono in piano per un secondo, per leggere la bussola.'); return; }
     } else if(e.absolute) offset=0; else if(offset===null) offset=0;
-    say('hint','Punta il retro del telefono verso il cielo. Se la mappa è ruotata, trascina di lato per allinearla.');
+    say('hint',gyroHint);
     M=matrix(e.alpha+offset+manual, e.beta, e.gamma); request();
   }
+  let gyroHint='';
   async function toggleGyro(){
     const btn=document.getElementById('gyro');
-    if(gyro){ gyro=false; M=null; removeEventListener('deviceorientation',onOrient); removeEventListener('deviceorientationabsolute',onOrient); btn.classList.remove('on'); say('hint','Trascina per muoverti, pizzica per ingrandire.'); return draw(); }
+    if(gyro){ gyro=false; M=null; removeEventListener('deviceorientation',onOrient); removeEventListener('deviceorientationabsolute',onOrient); btn.classList.remove('on'); say('hint',''); return draw(); }
     try{
       if(typeof DeviceOrientationEvent==='undefined') throw 0;
       if(DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission()!=='granted') throw 0;
     }catch(e){ say('hint','Sensori di movimento non disponibili o permesso negato.'); return; }
-    gyro=true; offset=null; manual=0; btn.classList.add('on');
+    gyro=true; offset=null; manual=0; gyroHint='Se la mappa è ruotata, trascina di lato'; setTimeout(()=>{gyroHint='';},8000); btn.classList.add('on');
     addEventListener('ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation',onOrient);
   }
   let pending=false;
@@ -66,14 +67,14 @@ const SkyMap=(()=>{
       g.beginPath(); g.moveTo(96,0); g.lineTo(68,-14); g.lineTo(68,14); g.fill(); g.restore();};
     const path=pts=>{g.beginPath(); let pen=false; for(const v of pts){const p=proj(v); if(!p){pen=false; continue;} pen?g.lineTo(...p):g.moveTo(...p); pen=true;} g.stroke();};
     const date=current(), sky=objects(date);
-    g.font='12px sans-serif'; g.textAlign='center';
+    g.font='14px sans-serif'; g.textAlign='center';
     g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2a5f8f'; for(const l of sky.lines) path(l);
     g.fillStyle=red?'#8a211b':'#6fa6d4'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
     // orizzonte e punti cardinali
     g.strokeStyle=col('#F57C20'); g.lineWidth=2; path(Array.from({length:73},(_,i)=>vec(i*5,0)));
     g.fillStyle=col('#F57C20'); g.font='bold 16px sans-serif';
     ['N','NE','E','SE','S','SO','O','NO'].forEach((t,i)=>{const p=proj(vec(i*45,0)); if(p) g.fillText(t,p[0],p[1]+18);});
-    g.font='12px sans-serif';
+    g.font='14px sans-serif';
     let near=null; hits=[]; const mid=(p,n)=>{const d=Math.hypot(p[0]-W/2,p[1]-H/2); if(n && d<45 && (!near||d<near.d)) near={d,n};};
     const dotAt=(p,s,color)=>{g.fillStyle=color; g.beginPath(); g.arc(p[0],p[1],s,0,7); g.fill();};
     for(const o of sky.objs){
@@ -100,7 +101,7 @@ const SkyMap=(()=>{
         const p=proj(t), up=t[2]>0;
         if(p && p[0]>0&&p[0]<W&&p[1]>0&&p[1]<H){g.strokeStyle=col('#F57C20'); g.lineWidth=2; g.beginPath(); g.arc(p[0],p[1],18,0,7); g.stroke();}
         else arrow(t,'#F57C20');
-        say('hint',target.n+(up?`: ${dir(azOf(t))}, altezza ${Math.round(elOf(t))}°`:' è sotto l\'orizzonte in questo momento.'));
+        say('gTurn',turn(t,f));
       }
     }
     if(sel){
@@ -123,18 +124,42 @@ const SkyMap=(()=>{
     if(t.con){const c=sky.cons.find(c=>c.n===t.n); return c&&c.v;}
     const o=sky.objs.find(o=>o.n===t.n); return o&&o.v;
   }
-  function fillFind(){
-    const box=document.getElementById('find'); box.length=1;
-    const add=(label,list)=>{const g=document.createElement('optgroup'); g.label=label; for(const t of list){const o=new Option(t.n); o.t=t; g.append(o);} box.append(g);};
-    add('Sole, Luna e pianeti',['Luna','Mercurio','Venere','Marte','Giove','Saturno','Sole'].map(n=>({n})));
-    add('Stazioni e telescopi',sats.filter(s=>[25544,48274,20580].includes(s.id)).map(s=>({n:nice(s),sat:s})));
+  const CATS=['Pianeti','Satelliti','Costellazioni','Stelle']; let cat='Pianeti';
+  function catalog(){
     const by=(a,b)=>a.n.localeCompare(b.n,'it');
-    add('Costellazioni',SKY.cons.map(c=>({n:c[2],con:true})).sort(by));
-    add('Stelle',SKY.stars.filter(s=>s[3]).map(s=>({n:s[3]})).sort(by));
+    return {Pianeti:['Luna','Venere','Giove','Marte','Saturno','Mercurio','Sole'].map(n=>({n})),
+      Satelliti:sats.filter(s=>[25544,48274,20580].includes(s.id)).map(s=>({n:nice(s),sat:s})),
+      Costellazioni:SKY.cons.map(c=>({n:c[2],con:true})).sort(by), Stelle:SKY.stars.filter(s=>s[3]).map(s=>({n:s[3]})).sort(by)};
+  }
+  function renderFind(){
+    const all=catalog(), q=document.getElementById('findq').value.trim().toLowerCase(), d=current(), sky=objects(d);
+    const chips=document.getElementById('chips'); chips.textContent='';
+    for(const c of CATS){const b=document.createElement('button'); b.textContent=c; b.className=!q&&c===cat?'on':''; b.onclick=()=>{cat=c; document.getElementById('findq').value=''; renderFind();}; chips.append(b);}
+    const items=(q?CATS.flatMap(c=>all[c]).filter(t=>t.n.toLowerCase().includes(q)):all[cat]).map(t=>({t,v:locate(t,d,sky)})).filter(x=>x.v);
+    items.sort((a,b)=>(b.v[2]>0)-(a.v[2]>0)); // prima quelli sopra l'orizzonte
+    const box=document.getElementById('findlist'); box.textContent='';
+    if(!items.length) box.textContent=cat==='Satelliti'&&!q?'Dati dei satelliti non ancora disponibili.':'Nessun risultato.';
+    for(const {t,v} of items){
+      const b=document.createElement('button'), n=document.createElement('span'), w=document.createElement('small');
+      n.textContent=t.n; w.textContent=v[2]>0?`${dir(azOf(v))} · ${Math.round(elOf(v))}° di altezza`:'sotto l\'orizzonte'; if(v[2]<=0) b.className='below';
+      b.append(n,w); b.onclick=()=>{document.getElementById('findDlg').close(); guide(t);}; box.append(b);
+    }
+  }
+  function guide(t){
+    target=t; document.getElementById('guide').hidden=!t; document.getElementById('info').hidden=true; say('hint','');
+    if(t){say('gName',t.n); if(!gyro){const d=current(), v=locate(t,d,objects(d)); if(v){az=azOf(v); alt=Math.max(-20,Math.min(89,elOf(v)));}}}
+    draw();
+  }
+  function turn(t,f){ // cosa fare per centrare l'oggetto
+    if(t[2]<=0) return "È sotto l'orizzonte adesso";
+    const da=((azOf(t)-azOf(f)+540)%360)-180, de=elOf(t)-elOf(f), out=[];
+    if(Math.abs(da)>8) out.push(da>0?`→ a destra ${Math.round(da)}°`:`← a sinistra ${Math.round(-da)}°`);
+    if(Math.abs(de)>8) out.push(de>0?`↑ su ${Math.round(de)}°`:`↓ giù ${Math.round(-de)}°`);
+    return out.length?out.join('  '):'✓ Ce l\'hai davanti';
   }
   function info(x,y){
     const box=document.getElementById('info'); let best=null;
-    for(const h of hits){const d=Math.hypot(h.p[0]-x,h.p[1]-y); if(d<28 && (!best||d<best.d)) best={d,...h};}
+    for(const h of hits){const d=Math.hypot(h.p[0]-x,h.p[1]-y); if(d<36 && (!best||d<best.d)) best={d,...h};}
     if(!best){box.hidden=true; return;}
     const o=best.o, rows=[`Direzione ${dir(azOf(o.v))} (${Math.round(azOf(o.v))}°), altezza ${Math.round(elOf(o.v))}°`];
     if(o.m!==undefined) rows.push(`Stella · magnitudine ${o.m.toFixed(1)}`);
@@ -144,7 +169,8 @@ const SkyMap=(()=>{
       rows.push(`Distanza ${Math.round(o.range)} km · ${o.lit?'illuminato dal Sole':'in ombra'}`+(o.lit&&m!==null?` · magnitudine stimata ${m.toFixed(1)}`:''));}
     box.textContent=''; const t=document.createElement('b'); t.textContent=o.n; box.append(t);
     for(const r of rows){const d=document.createElement('div'); d.className='dim'; d.textContent=r; box.append(d);}
-    box.hidden=false;
+    const x2=document.createElement('button'); x2.className='x'; x2.textContent='✕'; x2.setAttribute('aria-label','Chiudi scheda'); x2.onclick=()=>box.hidden=true;
+    const wrap=document.createElement('div'); wrap.append(...box.childNodes); box.append(wrap,x2); box.hidden=false;
   }
   function setScrub(f){ const a=+sel.start.t, b=+sel.end.t; selT=a+(b-a)*f; document.getElementById('animTime').textContent=hm(new Date(selT)); }
   function stop(){ clearInterval(playing); playing=null; document.getElementById('play').textContent='▶︎'; }
@@ -162,8 +188,12 @@ const SkyMap=(()=>{
       request();
     };
     document.getElementById('gyro').onclick=toggleGyro;
-    document.getElementById('find').onchange=e=>{const o=e.target.selectedOptions[0]; target=o&&o.t||null; if(!target) say('hint','Trascina per muoverti, pizzica per ingrandire.');
-      else if(!gyro){const d=current(), v=locate(target,d,objects(d)); if(v){az=azOf(v); alt=Math.max(-20,Math.min(89,elOf(v)));}} draw();};
+    const $d=i=>document.getElementById(i);
+    $d('findbtn').onclick=()=>{$d('findq').value=''; renderFind(); $d('findDlg').showModal();};
+    $d('findq').oninput=renderFind; $d('gClose').onclick=()=>guide(null);
+    $d('timebtn').onclick=()=>$d('timeDlg').showModal();
+    $d('timenow').onclick=()=>{$d('nowbtn').onclick(); $d('timeDlg').close();};
+    for(const b of document.querySelectorAll('[data-close]')) b.onclick=()=>b.closest('dialog').close();
     const scrub=document.getElementById('scrub');
     scrub.oninput=()=>{stop(); setScrub(scrub.value/1000); draw();};
     document.getElementById('play').onclick=()=>{ if(playing) return stop(); if(+scrub.value>=1000) scrub.value=0;
@@ -172,10 +202,10 @@ const SkyMap=(()=>{
     setInterval(()=>{if(!document.hidden && !sel && !when) draw();},1000); addEventListener('resize',draw); draw();
   }
   return {init,draw,
-    setSats(s){sats=s; if(!target) fillFind(); draw();},
+    setSats(s){sats=s; draw();},
     setPlace(p){place=p; cache={at:0,objs:[]}; clearSel(); document.getElementById('nowbtn').hidden=true; draw();},
     setTime(d){when=d; clearSel(); document.getElementById('nowbtn').hidden=!d; draw();},
-    select(p){stop(); sel=p; target=null; document.getElementById('find').value=''; document.getElementById('info').hidden=true; say('hint','Premi ▶︎ o sposta il cursore per seguire il passaggio.'); when=null; document.getElementById('when').value='';
+    select(p){stop(); sel=p; guide(null); say('hint','Premi ▶︎ o sposta il cursore per seguire il passaggio.'); when=null; document.getElementById('when').value='';
       document.getElementById('anim').hidden=false; document.getElementById('animName').textContent=p.train?'Starlink':nice(p.sat);
       document.getElementById('scrub').value=0; setScrub(0); if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
     matrix, _view(a,h){az=a; alt=h; draw();}};
