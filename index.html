@@ -27,7 +27,7 @@ h2{font-size:13px;color:var(--orange);margin:20px 4px 8px;text-transform:upperca
 .pass{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--orange);border-radius:16px;padding:14px;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;gap:8px;font-size:19px;margin-bottom:4px} .row b:last-child{color:var(--orange);font-variant-numeric:tabular-nums}
 canvas{display:block;margin:10px auto;max-width:100%}
-#wrap{position:relative} #map{width:100%;height:calc(100vh - 290px);height:calc(100dvh - 290px - env(safe-area-inset-top));min-height:360px;touch-action:none;border-radius:20px;border:1px solid var(--line);background:linear-gradient(#030b14,#0d2c4a);margin:0}
+#wrap{position:relative} #map{width:100%;height:calc(100vh - 340px);height:calc(100dvh - 340px - env(safe-area-inset-top));min-height:360px;touch-action:none;border-radius:20px;border:1px solid var(--line);background:linear-gradient(#030b14,#0d2c4a);margin:0}
 body.red #map{background:#000}
 #what{position:absolute;left:10px;right:10px;top:10px;margin:auto;width:fit-content;max-width:calc(100% - 20px);background:#071829cc;border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-align:center;font-size:14px;pointer-events:none}
 table{width:100%;font-size:13px;margin:8px 0 12px;border-collapse:collapse} td{padding:4px 0}
@@ -35,14 +35,20 @@ dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 dialog::backdrop{background:#000a}
 dialog input{flex:1;min-width:0} .wide{width:100%;margin-top:6px} #msg{margin:8px 0;font-size:14px;color:var(--orange)}
 #results button{display:block;width:100%;text-align:left;border-radius:12px;margin-bottom:6px}
+select{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;font-size:16px}
+#scrub{flex:1;accent-color:var(--orange)} .fav{display:flex;gap:6px;margin-bottom:6px} .fav button:first-child{flex:1;text-align:left}
+.cal{margin-top:8px}
+#info{position:absolute;left:10px;right:10px;bottom:10px;margin:0;pointer-events:none}
 [hidden]{display:none!important}
 </style></head><body>
 <header><img src="logo.svg" alt=""><div><h1>Scia</h1><div class="dim" id="loc"></div></div><button id="gps" aria-label="Imposta la posizione">📍</button><button id="red" aria-label="Luce rossa">🌙</button></header>
 <section id="sky">
  <div class="bar"><button id="gyro">🧭 Segui il telefono</button><button id="nowbtn" hidden>Torna ad adesso</button></div>
  <div class="bar"><label class="dim">Cielo del <input type="datetime-local" id="when"></label></div>
+ <div class="bar"><select id="find" aria-label="Cerca nel cielo"><option value="">🔎 Cerca e guidami…</option></select></div>
+ <div id="anim" class="panel" hidden><div class="row"><b id="animName"></b><b id="animTime"></b></div><div class="bar"><button id="play">▶︎</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Momento del passaggio"></div></div>
  <div class="dim" id="hint">Trascina per muoverti, pizzica per ingrandire.</div>
- <div id="wrap"><canvas id="map"></canvas><div id="what"></div></div>
+ <div id="wrap"><canvas id="map"></canvas><div id="what"></div><div id="info" class="panel" hidden></div></div>
 </section>
 <section id="passes" hidden>
  <div class="panel"><div class="bar"><button id="save">⬇︎ Salva per l'offline</button></div><div class="dim" id="saved"></div></div>
@@ -52,6 +58,8 @@ dialog input{flex:1;min-width:0} .wide{width:100%;margin-top:6px} #msg{margin:8p
 </section>
 <dialog id="dlg">
  <div class="row"><b>Posizione</b><button id="close" aria-label="Chiudi">✕</button></div>
+ <div id="favs"></div>
+ <div class="bar"><input id="favname" placeholder="Nome del luogo attuale"><button id="favsave">★ Salva</button></div>
  <button id="usegps" class="on wide">📍 Usa il GPS del telefono</button>
  <div id="msg" role="status"></div>
  <form id="search" class="bar"><input id="q" placeholder="Cerca un paese o una città" autocomplete="off"><button>Cerca</button></form>
@@ -59,6 +67,7 @@ dialog input{flex:1;min-width:0} .wide{width:100%;margin-top:6px} #msg{margin:8p
  <div class="dim">Oppure inserisci le coordinate (funziona anche senza rete)</div>
  <form id="manual" class="bar"><input id="lat" inputmode="decimal" placeholder="Latitudine"><input id="lon" inputmode="decimal" placeholder="Longitudine"><button>Usa</button></form>
 </dialog>
-<nav><button id="tabSky" class="on">✦ Cielo</button><button id="tabPass">🛰 Passaggi</button></nav>
-<script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="app.js"></script>
+<section id="events" hidden><div class="dim">Prossimi eventi visti dalla tua posizione.</div><div id="evlist"></div></section>
+<nav><button id="tabSky" class="on">✦ Cielo</button><button id="tabPass">🛰 Passaggi</button><button id="tabEv">🌠 Eventi</button></nav>
+<script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="extras.js"></script><script src="app.js"></script>
 </body></html>

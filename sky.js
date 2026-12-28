@@ -48,7 +48,8 @@ const SkyMap=(()=>{
     const obs=new Astronomy.Observer(place.lat,place.lon,0);
     for(const [b,n,size] of [['Sun','Sole',9],['Moon','Luna',8],['Mercury','Mercurio',3],['Venus','Venere',5],['Mars','Marte',4],['Jupiter','Giove',5],['Saturn','Saturno',4]]){
       const q=Astronomy.Equator(b,date,obs,true,true), h=Astronomy.Horizon(date,obs,q.ra,q.dec,'normal');
-      objs.push({v:vec(h.azimuth,h.altitude),n,size});
+      const il=Astronomy.Illumination(b,date);
+      objs.push({v:vec(h.azimuth,h.altitude),n,size,body:b,mag:il.mag,au:il.geo_dist,phase:il.phase_fraction});
     }
     cache={at:+date,objs,lines:SKY.lines.map(l=>l.map(([r,d])=>enu(r,d))),cons:SKY.cons.map(([r,d,n])=>({v:enu(r,d),n}))};
     return cache;
@@ -61,8 +62,10 @@ const SkyMap=(()=>{
     const red=document.body.classList.contains('red'), col=(n)=>red?'#e0352b':n;
     const [r,u,f]=camera(), F=H/2/Math.tan(fov*rad/2);
     const proj=v=>{const z=dot3(v,f); return z<0.25?null:[W/2+F*dot3(v,r)/z, H/2-F*dot3(v,u)/z];};
+    const arrow=(v,color)=>{const a=Math.atan2(-dot3(v,u),dot3(v,r)); g.save(); g.translate(W/2,H/2); g.rotate(a); g.fillStyle=col(color);
+      g.beginPath(); g.moveTo(96,0); g.lineTo(68,-14); g.lineTo(68,14); g.fill(); g.restore();};
     const path=pts=>{g.beginPath(); let pen=false; for(const v of pts){const p=proj(v); if(!p){pen=false; continue;} pen?g.lineTo(...p):g.moveTo(...p); pen=true;} g.stroke();};
-    const date=sel?sel.top.t:when||new Date(), sky=objects(date);
+    const date=current(), sky=objects(date);
     g.font='12px sans-serif'; g.textAlign='center';
     g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2a5f8f'; for(const l of sky.lines) path(l);
     g.fillStyle=red?'#8a211b':'#6fa6d4'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
@@ -71,11 +74,12 @@ const SkyMap=(()=>{
     g.fillStyle=col('#F57C20'); g.font='bold 16px sans-serif';
     ['N','NE','E','SE','S','SO','O','NO'].forEach((t,i)=>{const p=proj(vec(i*45,0)); if(p) g.fillText(t,p[0],p[1]+18);});
     g.font='12px sans-serif';
-    let near=null; const mid=(p,n)=>{const d=Math.hypot(p[0]-W/2,p[1]-H/2); if(n && d<45 && (!near||d<near.d)) near={d,n};};
+    let near=null; hits=[]; const mid=(p,n)=>{const d=Math.hypot(p[0]-W/2,p[1]-H/2); if(n && d<45 && (!near||d<near.d)) near={d,n};};
     const dotAt=(p,s,color)=>{g.fillStyle=color; g.beginPath(); g.arc(p[0],p[1],s,0,7); g.fill();};
     for(const o of sky.objs){
       const p=proj(o.v); if(!p) continue;
       g.globalAlpha=o.v[2]<0?0.3:1;
+      if(o.n) hits.push({p,o});
       dotAt(p, o.star?Math.max(0.6,(5.2-o.m)*0.65):o.size, col(o.star?'#fff':'#FFB066'));
       if(o.n){g.fillText(o.n,p[0],p[1]-7); mid(p,o.n);}
       g.globalAlpha=1;
@@ -88,24 +92,69 @@ const SkyMap=(()=>{
       const lit=sunlit(q), starlink=s.name.startsWith('STARLINK'), name=nice(s);
       dotAt(p, starlink?2:4, lit?col('#FF8F33'):col('#6b7f93'));
       if(!starlink){g.fillText(name+(lit?'':' (in ombra)'),p[0],p[1]-8);}
-      mid(p,name);
+      mid(p,name); hits.push({p,o:{n:name,v:vec(q.az,q.el),range:q.range,lit,sat:s,q}});
+    }
+    if(target){
+      const t=locate(target,date,sky);
+      if(t){
+        const p=proj(t), up=t[2]>0;
+        if(p && p[0]>0&&p[0]<W&&p[1]>0&&p[1]<H){g.strokeStyle=col('#F57C20'); g.lineWidth=2; g.beginPath(); g.arc(p[0],p[1],18,0,7); g.stroke();}
+        else arrow(t,'#F57C20');
+        say('hint',target.n+(up?`: ${dir(azOf(t))}, altezza ${Math.round(elOf(t))}°`:' è sotto l\'orizzonte in questo momento.'));
+      }
     }
     if(sel){
       g.strokeStyle=col('#F57C20'); g.lineWidth=3; path(sel.track.map(q=>vec(q.az,q.el)));
-      const v=vec(sel.top.az,sel.top.el), p=proj(v);
-      if(!p || p[0]<0||p[0]>W||p[1]<0||p[1]>H){ // freccia verso il passaggio scelto
-        const a=Math.atan2(-dot3(v,u),dot3(v,r)); g.save(); g.translate(W/2,H/2); g.rotate(a); g.fillStyle=col('#F57C20');
-        g.beginPath(); g.moveTo(90,0); g.lineTo(66,-12); g.lineTo(66,12); g.fill(); g.restore();
+      const q=sample(sel.sat.rec,date,obs);
+      if(q){const v=vec(q.az,q.el), p=proj(v);
+        if(!p || p[0]<0||p[0]>W||p[1]<0||p[1]>H) arrow(v,'#F57C20');
+        else {g.strokeStyle=col('#fff'); g.beginPath(); g.arc(p[0],p[1],10,0,7); g.stroke();}
       }
     }
     g.strokeStyle=col('#aab'); g.lineWidth=1; g.beginPath(); g.arc(W/2,H/2,14,0,7); g.stroke();
     const azc=(Math.atan2(f[0],f[1])/rad+360)%360, elc=Math.asin(Math.max(-1,Math.min(1,f[2])))/rad;
     say('what',(near?near.n+' · ':'')+`${dir(azc)} ${Math.round(azc)}°, altezza ${Math.round(elc)}°`+(sel||when?` · cielo delle ${hm(date).slice(0,5)} del ${date.toLocaleDateString('it-IT')}`:''));
   }
+  const azOf=v=>(Math.atan2(v[0],v[1])/rad+360)%360, elOf=v=>Math.asin(Math.max(-1,Math.min(1,v[2])))/rad;
+  let hits=[], target=null, selT=0, playing=null;
+  const current=()=>sel?new Date(selT):when||new Date();
+  function locate(t,date,sky){
+    if(t.sat){const q=sample(t.sat.rec,date,{latitude:place.lat*rad,longitude:place.lon*rad,height:0}); return q&&vec(q.az,q.el);}
+    if(t.con){const c=sky.cons.find(c=>c.n===t.n); return c&&c.v;}
+    const o=sky.objs.find(o=>o.n===t.n); return o&&o.v;
+  }
+  function fillFind(){
+    const box=document.getElementById('find'); box.length=1;
+    const add=(label,list)=>{const g=document.createElement('optgroup'); g.label=label; for(const t of list){const o=new Option(t.n); o.t=t; g.append(o);} box.append(g);};
+    add('Sole, Luna e pianeti',['Luna','Mercurio','Venere','Marte','Giove','Saturno','Sole'].map(n=>({n})));
+    add('Stazioni e telescopi',sats.filter(s=>[25544,48274,20580].includes(s.id)).map(s=>({n:nice(s),sat:s})));
+    const by=(a,b)=>a.n.localeCompare(b.n,'it');
+    add('Costellazioni',SKY.cons.map(c=>({n:c[2],con:true})).sort(by));
+    add('Stelle',SKY.stars.filter(s=>s[3]).map(s=>({n:s[3]})).sort(by));
+  }
+  function info(x,y){
+    const box=document.getElementById('info'); let best=null;
+    for(const h of hits){const d=Math.hypot(h.p[0]-x,h.p[1]-y); if(d<28 && (!best||d<best.d)) best={d,...h};}
+    if(!best){box.hidden=true; return;}
+    const o=best.o, rows=[`Direzione ${dir(azOf(o.v))} (${Math.round(azOf(o.v))}°), altezza ${Math.round(elOf(o.v))}°`];
+    if(o.m!==undefined) rows.push(`Stella · magnitudine ${o.m.toFixed(1)}`);
+    if(o.body) rows.push(`Magnitudine ${o.mag.toFixed(1)} · distanza ${o.body==='Moon'?Math.round(o.au*149597871/1000)+' mila km':(o.au*149.6).toFixed(0)+' milioni di km'}`);
+    if(o.body==='Moon') rows.push(`Illuminata al ${Math.round(o.phase*100)}% · ${Astronomy.MoonPhase(current())<180?'crescente':'calante'}`);
+    if(o.sat){const m=magnitude(o.sat.id,o.q,{latitude:place.lat*rad,longitude:place.lon*rad,height:0});
+      rows.push(`Distanza ${Math.round(o.range)} km · ${o.lit?'illuminato dal Sole':'in ombra'}`+(o.lit&&m!==null?` · magnitudine stimata ${m.toFixed(1)}`:''));}
+    box.textContent=''; const t=document.createElement('b'); t.textContent=o.n; box.append(t);
+    for(const r of rows){const d=document.createElement('div'); d.className='dim'; d.textContent=r; box.append(d);}
+    box.hidden=false;
+  }
+  function setScrub(f){ const a=+sel.start.t, b=+sel.end.t; selT=a+(b-a)*f; document.getElementById('animTime').textContent=hm(new Date(selT)); }
+  function stop(){ clearInterval(playing); playing=null; document.getElementById('play').textContent='▶︎'; }
+  function clearSel(){ stop(); sel=null; document.getElementById('anim').hidden=true; }
   function init(p){
     place=p; const c=cv(), touches=new Map(); let pinch=0;
-    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId); touches.set(e.pointerId,[e.clientX,e.clientY]); pinch=0;};
-    c.onpointerup=c.onpointercancel=e=>{touches.delete(e.pointerId); pinch=0;};
+    let down=null;
+    c.onpointerdown=e=>{down=[e.clientX,e.clientY,Date.now()]; c.setPointerCapture(e.pointerId); touches.set(e.pointerId,[e.clientX,e.clientY]); pinch=0;};
+    c.onpointercancel=e=>{touches.delete(e.pointerId); pinch=0;};
+    c.onpointerup=e=>{if(down && touches.size===1 && Math.hypot(e.clientX-down[0],e.clientY-down[1])<8 && Date.now()-down[2]<500){const r=c.getBoundingClientRect(); info(e.clientX-r.left,e.clientY-r.top);} touches.delete(e.pointerId); pinch=0;};
     c.onpointermove=e=>{
       const old=touches.get(e.pointerId); if(!old) return; const now=[e.clientX,e.clientY]; touches.set(e.pointerId,now);
       if(touches.size===2){const [a,b]=[...touches.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(pinch) fov=Math.max(25,Math.min(100,fov*pinch/d)); pinch=d;}
@@ -113,13 +162,21 @@ const SkyMap=(()=>{
       request();
     };
     document.getElementById('gyro').onclick=toggleGyro;
-    document.getElementById('nowbtn').onclick=()=>{sel=null; when=null; document.getElementById('when').value=''; document.getElementById('nowbtn').hidden=true; draw();};
+    document.getElementById('find').onchange=e=>{const o=e.target.selectedOptions[0]; target=o&&o.t||null; if(!target) say('hint','Trascina per muoverti, pizzica per ingrandire.');
+      else if(!gyro){const d=current(), v=locate(target,d,objects(d)); if(v){az=azOf(v); alt=Math.max(-20,Math.min(89,elOf(v)));}} draw();};
+    const scrub=document.getElementById('scrub');
+    scrub.oninput=()=>{stop(); setScrub(scrub.value/1000); draw();};
+    document.getElementById('play').onclick=()=>{ if(playing) return stop(); if(+scrub.value>=1000) scrub.value=0;
+      document.getElementById('play').textContent='❚❚'; playing=setInterval(()=>{scrub.value=+scrub.value+8; setScrub(Math.min(1,scrub.value/1000)); draw(); if(+scrub.value>=1000) stop();},100);};
+    document.getElementById('nowbtn').onclick=()=>{clearSel(); when=null; document.getElementById('when').value=''; document.getElementById('nowbtn').hidden=true; draw();};
     setInterval(()=>{if(!document.hidden && !sel && !when) draw();},1000); addEventListener('resize',draw); draw();
   }
   return {init,draw,
-    setSats(s){sats=s; draw();},
-    setPlace(p){place=p; cache={at:0,objs:[]}; sel=null; document.getElementById('nowbtn').hidden=true; draw();},
-    setTime(d){when=d; sel=null; document.getElementById('nowbtn').hidden=!d; draw();},
-    select(p){sel=p; when=null; document.getElementById('when').value=''; if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
+    setSats(s){sats=s; if(!target) fillFind(); draw();},
+    setPlace(p){place=p; cache={at:0,objs:[]}; clearSel(); document.getElementById('nowbtn').hidden=true; draw();},
+    setTime(d){when=d; clearSel(); document.getElementById('nowbtn').hidden=!d; draw();},
+    select(p){stop(); sel=p; target=null; document.getElementById('find').value=''; document.getElementById('info').hidden=true; say('hint','Premi ▶︎ o sposta il cursore per seguire il passaggio.'); when=null; document.getElementById('when').value='';
+      document.getElementById('anim').hidden=false; document.getElementById('animName').textContent=p.train?'Starlink':nice(p.sat);
+      document.getElementById('scrub').value=0; setScrub(0); if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
     matrix, _view(a,h){az=a; alt=h; draw();}};
 })();
