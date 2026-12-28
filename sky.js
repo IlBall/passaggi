@@ -1,7 +1,7 @@
 // Mappa del cielo interattiva. Coordinate locali: x=Est, y=Nord, z=alto
 const SkyMap=(()=>{
   const rad=Math.PI/180, cv=()=>document.getElementById('map'), say=(id,t)=>document.getElementById(id).textContent=t;
-  let place, sats=[], sel=null, az=180, alt=30, fov=70, gyro=false, M=null, offset=null, manual=0, last=null;
+  let place, sats=[], sel=null, when=null, az=180, alt=30, fov=70, gyro=false, M=null, offset=null, manual=0, last=null;
   const vec=(azd,eld)=>[Math.cos(eld*rad)*Math.sin(azd*rad), Math.cos(eld*rad)*Math.cos(azd*rad), Math.sin(eld*rad)];
   const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   // matrice telefono->mondo (convenzione W3C DeviceOrientation, Z-X'-Y'')
@@ -62,7 +62,7 @@ const SkyMap=(()=>{
     const [r,u,f]=camera(), F=H/2/Math.tan(fov*rad/2);
     const proj=v=>{const z=dot3(v,f); return z<0.25?null:[W/2+F*dot3(v,r)/z, H/2-F*dot3(v,u)/z];};
     const path=pts=>{g.beginPath(); let pen=false; for(const v of pts){const p=proj(v); if(!p){pen=false; continue;} pen?g.lineTo(...p):g.moveTo(...p); pen=true;} g.stroke();};
-    const date=sel?sel.top.t:new Date(), sky=objects(date);
+    const date=sel?sel.top.t:when||new Date(), sky=objects(date);
     g.font='12px sans-serif'; g.textAlign='center';
     g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2b3d66'; for(const l of sky.lines) path(l);
     g.fillStyle=red?'#8a211b':'#6c7fb0'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
@@ -100,7 +100,7 @@ const SkyMap=(()=>{
     }
     g.strokeStyle=col('#aab'); g.lineWidth=1; g.beginPath(); g.arc(W/2,H/2,14,0,7); g.stroke();
     const azc=(Math.atan2(f[0],f[1])/rad+360)%360, elc=Math.asin(Math.max(-1,Math.min(1,f[2])))/rad;
-    say('what',(near?near.n+' · ':'')+`${dir(azc)} ${Math.round(azc)}°, altezza ${Math.round(elc)}°`+(sel?` · cielo delle ${hm(sel.top.t).slice(0,5)} del ${sel.top.t.toLocaleDateString('it-IT')}`:''));
+    say('what',(near?near.n+' · ':'')+`${dir(azc)} ${Math.round(azc)}°, altezza ${Math.round(elc)}°`+(sel||when?` · cielo delle ${hm(date).slice(0,5)} del ${date.toLocaleDateString('it-IT')}`:''));
   }
   function init(p){
     place=p; const c=cv(), touches=new Map(); let pinch=0;
@@ -113,12 +113,13 @@ const SkyMap=(()=>{
       request();
     };
     document.getElementById('gyro').onclick=toggleGyro;
-    document.getElementById('nowbtn').onclick=()=>{sel=null; document.getElementById('nowbtn').hidden=true; draw();};
-    setInterval(()=>{if(!document.hidden && !sel) draw();},1000); addEventListener('resize',draw); draw();
+    document.getElementById('nowbtn').onclick=()=>{sel=null; when=null; document.getElementById('when').value=''; document.getElementById('nowbtn').hidden=true; draw();};
+    setInterval(()=>{if(!document.hidden && !sel && !when) draw();},1000); addEventListener('resize',draw); draw();
   }
   return {init,draw,
     setSats(s){sats=s; draw();},
     setPlace(p){place=p; cache={at:0,objs:[]}; sel=null; document.getElementById('nowbtn').hidden=true; draw();},
-    select(p){sel=p; if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
+    setTime(d){when=d; sel=null; document.getElementById('nowbtn').hidden=!d; draw();},
+    select(p){sel=p; when=null; document.getElementById('when').value=''; if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
     matrix, _view(a,h){az=a; alt=h; draw();}};
 })();

@@ -19,18 +19,23 @@ button.on{border-color:var(--acc);color:var(--acc)}
 canvas{display:block;margin:10px auto 0;max-width:100%}
 #wrap{position:relative} #map{width:100%;height:68vh;touch-action:none;border-radius:12px;background:#000;margin:0}
 #what{position:absolute;left:8px;right:8px;bottom:8px;text-align:center;font-size:14px;pointer-events:none;color:var(--fg);text-shadow:0 0 4px #000}
+input{background:var(--card);color:var(--fg);border:1px solid var(--dim);border-radius:8px;padding:6px;font:inherit;font-size:16px;color-scheme:dark}
 [hidden]{display:none!important} nav button{padding:8px 10px}
 table{width:100%;font-size:13px;margin-top:8px;border-collapse:collapse} td{padding:3px 0}
 </style></head><body>
 <nav class="bar"><button id="tabSky" class="on">Cielo</button><button id="tabPass">Passaggi</button><button id="gps">La mia posizione</button><button id="red">Luce rossa</button></nav>
 <div class="dim" id="loc"></div>
+<div class="bar"><button id="save">Salva dati per l'offline</button></div>
+<div class="dim" id="saved"></div>
 <section id="sky">
  <div class="bar"><button id="gyro">Segui il telefono</button><button id="nowbtn" hidden>Torna ad adesso</button></div>
+ <div class="bar"><label class="dim">Cielo del <input type="datetime-local" id="when"></label></div>
  <div class="dim" id="hint">Trascina per muoverti, pizzica per ingrandire.</div>
  <div id="wrap"><canvas id="map"></canvas><div id="what"></div></div>
 </section>
 <section id="passes" hidden>
  <div class="bar"><button id="main" class="on">In evidenza</button><button id="bright">Tutti i più luminosi</button></div>
+ <div class="bar"><label class="dim">Passaggi dal <input type="date" id="from"></label></div>
  <div class="dim" id="status"></div><div id="list"></div>
 </section>
 <script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="app.js"></script>

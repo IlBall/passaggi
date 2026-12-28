@@ -2,13 +2,13 @@ const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca «La mia posizione»)'}, mode='main', run=0;
 const URL_G=g=>`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`;
-async function tle(group){
+async function tle(group,force){
   const c=store.get('tle-'+group);
-  if(c && Date.now()-c.at<2*36e5) return c; // CelesTrak aggiorna circa ogni 2 ore
+  if(c && !force && Date.now()-c.at<2*36e5) return c; // CelesTrak aggiorna circa ogni 2 ore
   try{
     const r=await fetch(URL_G(group)); const text=await r.text();
     if(!r.ok || !text.includes('\n1 ')) throw new Error('risposta non valida');
-    const n={at:Date.now(),text}; store.set('tle-'+group,n); return n;
+    const n={at:Date.now(),text}; store.set('tle-'+group,n); return n; // se la rete manca si usa la copia salvata
   }catch(e){ if(c) return c; throw e; }
 }
 const hm=d=>d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -75,14 +75,17 @@ async function refresh(){
     const sats=[...seen.values()];
     SkyMap.setSats(sats);
     const obs={latitude:place.lat*D2R, longitude:place.lon*D2R, height:0};
-    const now=new Date(), win=darkWindows(now, 5, obs); let passes=[];
+    const picked=$('from').value, today=new Date();
+    // giorno scelto: si parte da mezzogiorno, per includere la sera e la notte
+    const now=picked && new Date(picked+'T12:00')>today ? new Date(picked+'T12:00') : today, win=darkWindows(now, 5, obs); let passes=[];
+    const age=(now-Math.min(...data.map(d=>d.at)))/864e5;
     for(let i=0;i<sats.length;i++){
       passes.push(...passesFor(sats[i],win,obs));
       if(i%5===0){ $('status').textContent=`Calcolo ${i+1}/${sats.length}…`; await new Promise(r=>setTimeout(r)); if(me!==run) return; }
     }
     if(me!==run) return;
     passes=group(passes);
-    $('status').textContent=`${passes.length} passaggi visibili · dati scaricati il ${new Date(Math.min(...data.map(d=>d.at))).toLocaleString('it-IT')}. Tocca un passaggio per la mappa.`;
+    $('status').textContent=`${passes.length} passaggi visibili · dati scaricati il ${new Date(Math.min(...data.map(d=>d.at))).toLocaleString('it-IT')}. Tocca un passaggio per la mappa.`+(age>3?` Attenzione: dati di ${Math.round(age)} giorni prima del periodo scelto, gli orari sono solo indicativi.`:'');
     let day='';
     for(const p of passes){
       const d=p.start.t.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
@@ -103,5 +106,26 @@ function tab(n){
   if(n==='sky') SkyMap.draw();
 }
 $('tabSky').onclick=()=>tab('sky'); $('tabPass').onclick=()=>tab('passes');
-SkyMap.init(place); refresh();
+function savedInfo(){
+  const at=['stations','visual','last-30-days'].map(g=>store.get('tle-'+g)).map(c=>c&&c.at);
+  $('saved').textContent=at.every(Boolean)?`Dati salvati sul telefono il ${new Date(Math.min(...at)).toLocaleString('it-IT')}.`:'Nessun dato completo salvato sul telefono.';
+}
+$('save').onclick=async()=>{
+  $('saved').textContent='Scarico…';
+  try{
+    const start=Date.now();
+    for(const g of ['stations','visual','last-30-days']){
+      const d=await tle(g,true);
+      if(d.at<start) throw new Error('rete non disponibile');
+      if(!store.get('tle-'+g)) throw new Error('spazio insufficiente');
+    }
+    if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist().catch(()=>{});
+    savedInfo(); $('saved').textContent+=' Pronto per l\'uso offline.'; refresh();
+  }catch(e){ savedInfo(); $('saved').textContent='Salvataggio non riuscito ('+e.message+'). '+$('saved').textContent; }
+};
+const day=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('from').min=$('from').value=day(new Date());
+$('from').onchange=refresh;
+$('when').onchange=()=>SkyMap.setTime($('when').value?new Date($('when').value):null);
+SkyMap.init(place); refresh().then(savedInfo); savedInfo();
 if(!store.get('place')) $('gps').onclick();
