@@ -31,9 +31,13 @@ canvas{display:block;margin:10px auto;max-width:100%}
 body.red #map{background:#000}
 #what{position:absolute;left:10px;right:10px;top:10px;margin:auto;width:fit-content;max-width:calc(100% - 20px);background:#071829cc;border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-align:center;font-size:14px;pointer-events:none}
 table{width:100%;font-size:13px;margin:8px 0 12px;border-collapse:collapse} td{padding:4px 0}
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:20px;padding:16px;width:min(94vw,420px)}
+dialog::backdrop{background:#000a}
+dialog input{flex:1;min-width:0} .wide{width:100%;margin-top:6px} #msg{margin:8px 0;font-size:14px;color:var(--orange)}
+#results button{display:block;width:100%;text-align:left;border-radius:12px;margin-bottom:6px}
 [hidden]{display:none!important}
 </style></head><body>
-<header><img src="logo.svg" alt=""><div><h1>Scia</h1><div class="dim" id="loc"></div></div><button id="gps" aria-label="Usa la mia posizione">📍</button><button id="red" aria-label="Luce rossa">🌙</button></header>
+<header><img src="logo.svg" alt=""><div><h1>Scia</h1><div class="dim" id="loc"></div></div><button id="gps" aria-label="Imposta la posizione">📍</button><button id="red" aria-label="Luce rossa">🌙</button></header>
 <section id="sky">
  <div class="bar"><button id="gyro">🧭 Segui il telefono</button><button id="nowbtn" hidden>Torna ad adesso</button></div>
  <div class="bar"><label class="dim">Cielo del <input type="datetime-local" id="when"></label></div>
@@ -46,6 +50,15 @@ table{width:100%;font-size:13px;margin:8px 0 12px;border-collapse:collapse} td{p
  <div class="bar"><label class="dim">Passaggi dal <input type="date" id="from"></label></div>
  <div class="dim" id="status"></div><div id="list"></div>
 </section>
+<dialog id="dlg">
+ <div class="row"><b>Posizione</b><button id="close" aria-label="Chiudi">✕</button></div>
+ <button id="usegps" class="on wide">📍 Usa il GPS del telefono</button>
+ <div id="msg" role="status"></div>
+ <form id="search" class="bar"><input id="q" placeholder="Cerca un paese o una città" autocomplete="off"><button>Cerca</button></form>
+ <div id="results"></div>
+ <div class="dim">Oppure inserisci le coordinate (funziona anche senza rete)</div>
+ <form id="manual" class="bar"><input id="lat" inputmode="decimal" placeholder="Latitudine"><input id="lon" inputmode="decimal" placeholder="Longitudine"><button>Usa</button></form>
+</dialog>
 <nav><button id="tabSky" class="on">✦ Cielo</button><button id="tabPass">🛰 Passaggi</button></nav>
 <script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="app.js"></script>
 </body></html>

@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca 📍)'}, mode='main', run=0;
+let place=store.get('place')||{lat:45.4642,lon:9.19,name:'Milano (provvisoria: tocca qui)'}, mode='main', run=0;
 const URL_G=g=>`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=json`;
 async function tle(group,force){
   const c=store.get('gp-'+group);
@@ -96,9 +96,41 @@ async function refresh(){
 }
 for(const id of ['main','bright']) $(id).onclick=()=>{mode=id; $('main').classList.toggle('on',id==='main'); $('bright').classList.toggle('on',id==='bright'); refresh();};
 $('red').onclick=()=>{document.body.classList.toggle('red'); $('red').classList.toggle('on'); refresh(); SkyMap.draw();};
-$('gps').onclick=()=>navigator.geolocation.getCurrentPosition(
-  p=>{place={lat:p.coords.latitude,lon:p.coords.longitude,name:'La mia posizione'}; store.set('place',place); SkyMap.setPlace(place); refresh();},
-  ()=>{$('status').textContent='Posizione non disponibile: controlla i permessi in Impostazioni.';});
+const msg=t=>{$('msg').textContent=t;};
+function setPlace(p){place=p; store.set('place',p); $('dlg').close(); SkyMap.setPlace(p); refresh();}
+const num=v=>v.trim()===''?NaN:Number(v.trim().replace(',','.'));
+function openPlace(){msg(''); $('results').textContent=''; $('dlg').showModal();}
+$('gps').onclick=$('loc').onclick=openPlace;
+$('close').onclick=()=>$('dlg').close();
+$('usegps').onclick=()=>{
+  if(!navigator.geolocation) return msg('Questo browser non offre la posizione. Impostala qui sotto.');
+  msg('Cerco la posizione…');
+  navigator.geolocation.getCurrentPosition(
+    p=>setPlace({lat:p.coords.latitude,lon:p.coords.longitude,name:'La mia posizione'}),
+    e=>msg(e.code===1
+      ?'Permesso negato. Su iPhone: Impostazioni → Privacy e sicurezza → Localizzazione, attiva il servizio e consenti «Siti web di Safari». Poi chiudi e riapri Scia.'
+      :'Posizione non trovata. Riprova all\'aperto, oppure impostala qui sotto.'),
+    {enableHighAccuracy:true,timeout:15000,maximumAge:600000});
+};
+$('manual').onsubmit=e=>{
+  e.preventDefault(); const lat=num($('lat').value), lon=num($('lon').value);
+  if(!(Math.abs(lat)<=90 && Math.abs(lon)<=180)) return msg('Coordinate non valide. Esempio: 45,46 e 9,19.');
+  setPlace({lat,lon,name:'Posizione manuale'});
+};
+$('search').onsubmit=async e=>{
+  e.preventDefault(); const q=$('q').value.trim(), box=$('results'); box.textContent=''; if(!q) return;
+  msg('Cerco…');
+  try{
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=it&name='+encodeURIComponent(q));
+    if(!r.ok) throw 0;
+    const list=(await r.json()).results||[];
+    msg(list.length?'':'Nessun luogo trovato.');
+    for(const x of list){
+      const b=el('button','',[x.name,x.admin2||x.admin1,x.country].filter(Boolean).join(', '));
+      b.onclick=()=>setPlace({lat:x.latitude,lon:x.longitude,name:x.name}); box.append(b);
+    }
+  }catch(err){ msg('La ricerca richiede la rete. Senza rete usa le coordinate.'); }
+};
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 function tab(n){
   $('sky').hidden=n!=='sky'; $('passes').hidden=n!=='passes';
@@ -128,4 +160,4 @@ $('from').min=$('from').value=day(new Date());
 $('from').onchange=refresh;
 $('when').onchange=()=>SkyMap.setTime($('when').value?new Date($('when').value):null);
 SkyMap.init(place); refresh().then(savedInfo); savedInfo();
-if(!store.get('place')) $('gps').onclick();
+if(!store.get('place')) openPlace();
