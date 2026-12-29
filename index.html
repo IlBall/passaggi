@@ -64,27 +64,46 @@ dialog.sheet[open]{display:flex;flex-direction:column;gap:10px}
 #findlist{overflow-y:auto;min-height:0;height:52vh;-webkit-overflow-scrolling:touch}
 #findlist button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border-radius:14px;min-height:56px;margin-bottom:8px;font-size:17px}
 #findlist small{color:var(--dim);font-size:13px;font-weight:400;text-align:right} #findlist button.below{opacity:.55}
+#fabs{gap:8px} #fabs button{width:60px;height:58px;min-height:58px}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover} #map{position:relative} #map.see,body.red #map.see{background:transparent}
+#tonightBody{overflow-y:auto;min-height:0} #tonightBody .panel a{display:block;color:var(--orange);padding:14px 0 4px}
+.hours{display:flex;gap:6px;overflow-x:auto;margin-top:8px} .hours div{display:flex;flex-direction:column;align-items:center;min-width:40px;gap:2px}
+#countdown{flex:1;color:var(--dim)} #calib{margin-top:8px}
 [hidden]{display:none!important}
 </style></head><body>
 <header><img src="logo.svg" alt=""><div><h1>Scia</h1><div class="dim" id="loc"></div></div><button id="gps" aria-label="Imposta la posizione">📍</button><button id="red" aria-label="Luce rossa">🌙</button></header>
 <section id="sky">
  <div id="wrap">
-  <canvas id="map"></canvas>
+  <video id="cam" playsinline muted hidden></video><canvas id="map"></canvas>
   <div id="what"></div>
   <div id="fabs">
+   <button id="tonightbtn"><i>✨</i>Stasera</button>
    <button id="findbtn"><i>🔎</i>Cerca</button>
    <button id="gyro"><i>🧭</i>Segui</button>
    <button id="timebtn"><i>🕒</i>Ora</button>
+   <button id="layerbtn"><i>🗂</i>Livelli</button>
    <button id="nowbtn" hidden><i>↩︎</i>Adesso</button>
   </div>
   <div id="dock">
    <div id="hint"></div>
-   <div id="guide" class="card" hidden><div><b id="gName"></b><div id="gTurn"></div></div><button id="gClose" class="x" aria-label="Smetti di guidare">✕</button></div>
+   <div id="guide" class="card" hidden><div><b id="gName"></b><div id="gTurn"></div><button id="calib" hidden>🎯 Allinea qui</button></div><button id="gClose" class="x" aria-label="Smetti di guidare">✕</button></div>
    <div id="info" class="card" hidden></div>
-   <div id="anim" class="card col" hidden><div class="row"><b id="animName"></b><b id="animTime"></b></div><div class="scrubrow"><button id="play" class="x">▶︎</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Momento del passaggio"></div></div>
+   <div id="anim" class="card col" hidden><div class="row"><b id="animName"></b><b id="animTime"></b></div><div class="scrubrow"><div id="countdown"></div><button id="bell" class="x" aria-label="Segnale sonoro">🔔</button></div><div class="scrubrow"><button id="play" class="x">▶︎</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Momento del passaggio"></div></div>
   </div>
  </div>
 </section>
+<dialog id="tonightDlg" class="sheet">
+ <div class="row"><b>Stasera in breve</b><button class="x" data-close aria-label="Chiudi">✕</button></div>
+ <div id="tonightBody"></div>
+</dialog>
+<dialog id="layerDlg" class="sheet">
+ <div class="row"><b>Livelli della mappa</b><button class="x" data-close aria-label="Chiudi">✕</button></div>
+ <button class="wide" data-layer="ecl">Eclittica</button>
+ <button class="wide" data-layer="paths">Traiettorie dei pianeti (±30 giorni)</button>
+ <button class="wide" data-layer="deep">Galassie, nebulose e ammassi</button>
+ <button class="wide" data-layer="camera">📷 Fotocamera in sottofondo</button>
+ <div class="dim">Con la fotocamera attiva pizzica per far combaciare le dimensioni e usa «Allinea qui» per la direzione.</div>
+</dialog>
 <dialog id="findDlg" class="sheet">
  <div class="row"><b>Cosa vuoi trovare?</b><button class="x" data-close aria-label="Chiudi">✕</button></div>
  <input id="findq" type="search" placeholder="Scrivi un nome" autocomplete="off">
@@ -116,5 +135,5 @@ dialog.sheet[open]{display:flex;flex-direction:column;gap:10px}
 </dialog>
 <section id="events" hidden><div class="dim">Prossimi eventi visti dalla tua posizione.</div><div id="evlist"></div></section>
 <nav><button id="tabSky" class="on">✦ Cielo</button><button id="tabPass">🛰 Passaggi</button><button id="tabEv">🌠 Eventi</button></nav>
-<script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="extras.js"></script><script src="app.js"></script>
+<script src="satellite.min.js"></script><script src="core.js"></script><script src="astronomy.min.js"></script><script src="sky-data.js"></script><script src="sky.js"></script><script src="extras.js"></script><script src="plus.js"></script><script src="app.js"></script>
 </body></html>

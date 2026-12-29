@@ -25,17 +25,17 @@ const SkyMap=(()=>{
       if(offset===null){ say('hint','Tieni il telefono in piano per un secondo, per leggere la bussola.'); return; }
     } else if(e.absolute) offset=0; else if(offset===null) offset=0;
     say('hint',gyroHint);
-    M=matrix(e.alpha+offset+manual, e.beta, e.gamma); request();
+    last=[e.alpha,e.beta,e.gamma]; M=matrix(e.alpha+offset+manual, e.beta, e.gamma); request();
   }
   let gyroHint='';
   async function toggleGyro(){
     const btn=document.getElementById('gyro');
-    if(gyro){ gyro=false; M=null; removeEventListener('deviceorientation',onOrient); removeEventListener('deviceorientationabsolute',onOrient); btn.classList.remove('on'); say('hint',''); return draw(); }
+    if(gyro){ gyro=false; M=null; removeEventListener('deviceorientation',onOrient); removeEventListener('deviceorientationabsolute',onOrient); btn.classList.remove('on'); canCalib(); Wake.set('gyro',false); say('hint',''); return draw(); }
     try{
       if(typeof DeviceOrientationEvent==='undefined') throw 0;
       if(DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission()!=='granted') throw 0;
     }catch(e){ say('hint','Sensori di movimento non disponibili o permesso negato.'); return; }
-    gyro=true; offset=null; manual=0; gyroHint='Se la mappa è ruotata, trascina di lato'; setTimeout(()=>{gyroHint='';},8000); btn.classList.add('on');
+    gyro=true; offset=null; manual=0; gyroHint='Se la mappa è ruotata, trascina di lato'; setTimeout(()=>{gyroHint='';},8000); btn.classList.add('on'); canCalib(); Wake.set('gyro',true);
     addEventListener('ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation',onOrient);
   }
   let pending=false;
@@ -52,7 +52,10 @@ const SkyMap=(()=>{
       const il=Astronomy.Illumination(b,date);
       objs.push({v:vec(h.azimuth,h.altitude),n,size,body:b,mag:il.mag,au:il.geo_dist,phase:il.phase_fraction});
     }
-    cache={at:+date,objs,lines:SKY.lines.map(l=>l.map(([r,d])=>enu(r,d))),cons:SKY.cons.map(([r,d,n])=>({v:enu(r,d),n}))};
+    for(const [n,r,d] of DEEP) objs.push({v:enu(r,d),n,deep:true});
+    const e=23.439*rad, ecl=Array.from({length:73},(_,i)=>{const l=i*5*rad; return enu(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))/rad, Math.asin(Math.sin(e)*Math.sin(l))/rad);});
+    const paths=[['Mercury','Mercurio'],['Venus','Venere'],['Mars','Marte'],['Jupiter','Giove'],['Saturn','Saturno']].map(([b,n])=>({n,pts:Array.from({length:31},(_,i)=>{const q=Astronomy.Equator(b,new Date(+date+(i-15)*2*864e5),obs,true,true); return enu(q.ra*15,q.dec);})}));
+    cache={at:+date,objs,ecl,paths,lines:SKY.lines.map(l=>l.map(([r,d])=>enu(r,d))),cons:SKY.cons.map(([r,d,n])=>({v:enu(r,d),n}))};
     return cache;
   }
   function draw(){
@@ -70,6 +73,8 @@ const SkyMap=(()=>{
     g.font='14px sans-serif'; g.textAlign='center';
     g.lineWidth=1; g.strokeStyle=red?'#5a1510':'#2a5f8f'; for(const l of sky.lines) path(l);
     g.fillStyle=red?'#8a211b':'#6fa6d4'; for(const s of sky.cons){const p=proj(s.v); if(p) g.fillText(s.n,...p);}
+    if(layers.ecl){g.strokeStyle=col('#b9772f'); g.setLineDash([6,6]); path(sky.ecl); g.setLineDash([]);}
+    if(layers.paths){g.strokeStyle=col('#c9a46a'); g.fillStyle=col('#c9a46a'); for(const t of sky.paths){path(t.pts); const p=proj(t.pts[30]); if(p) g.fillText(t.n+' +30 g',p[0],p[1]-6);}}
     // orizzonte e punti cardinali
     g.strokeStyle=col('#F57C20'); g.lineWidth=2; path(Array.from({length:73},(_,i)=>vec(i*5,0)));
     g.fillStyle=col('#F57C20'); g.font='bold 16px sans-serif';
@@ -79,6 +84,8 @@ const SkyMap=(()=>{
     const dotAt=(p,s,color)=>{g.fillStyle=color; g.beginPath(); g.arc(p[0],p[1],s,0,7); g.fill();};
     for(const o of sky.objs){
       const p=proj(o.v); if(!p) continue;
+      if(o.deep){ if(!layers.deep && target?.n!==o.n) continue;
+        g.globalAlpha=o.v[2]<0?0.3:1; g.strokeStyle=g.fillStyle=col('#9fd0ff'); g.lineWidth=1.5; g.beginPath(); g.arc(p[0],p[1],6,0,7); g.stroke(); g.fillText(o.n.split(' ')[0],p[0],p[1]-10); g.globalAlpha=1; hits.push({p,o}); mid(p,o.n); continue; }
       g.globalAlpha=o.v[2]<0?0.3:1;
       if(o.n) hits.push({p,o});
       dotAt(p, o.star?Math.max(0.6,(5.2-o.m)*0.65):o.size, col(o.star?'#fff':'#FFB066'));
@@ -124,12 +131,12 @@ const SkyMap=(()=>{
     if(t.con){const c=sky.cons.find(c=>c.n===t.n); return c&&c.v;}
     const o=sky.objs.find(o=>o.n===t.n); return o&&o.v;
   }
-  const CATS=['Pianeti','Satelliti','Costellazioni','Stelle']; let cat='Pianeti';
+  const CATS=['Pianeti','Satelliti','Costellazioni','Stelle','Nebulose']; let cat='Pianeti';
   function catalog(){
     const by=(a,b)=>a.n.localeCompare(b.n,'it');
     return {Pianeti:['Luna','Venere','Giove','Marte','Saturno','Mercurio','Sole'].map(n=>({n})),
       Satelliti:sats.filter(s=>[25544,48274,20580].includes(s.id)).map(s=>({n:nice(s),sat:s})),
-      Costellazioni:SKY.cons.map(c=>({n:c[2],con:true})).sort(by), Stelle:SKY.stars.filter(s=>s[3]).map(s=>({n:s[3]})).sort(by)};
+      Costellazioni:SKY.cons.map(c=>({n:c[2],con:true})).sort(by), Stelle:SKY.stars.filter(s=>s[3]).map(s=>({n:s[3]})).sort(by), Nebulose:DEEP.map(d=>({n:d[0]}))};
   }
   function renderFind(){
     const all=catalog(), q=document.getElementById('findq').value.trim().toLowerCase(), d=current(), sky=objects(d);
@@ -146,10 +153,28 @@ const SkyMap=(()=>{
     }
   }
   function guide(t){
-    target=t; document.getElementById('guide').hidden=!t; document.getElementById('info').hidden=true; say('hint','');
+    target=t; canCalib(); document.getElementById('guide').hidden=!t; document.getElementById('info').hidden=true; say('hint','');
     if(t){say('gName',t.n); if(!gyro){const d=current(), v=locate(t,d,objects(d)); if(v){az=azOf(v); alt=Math.max(-20,Math.min(89,elOf(v)));}}}
     draw();
   }
+  const layers={ecl:false,paths:false,deep:false}; let stream=null, oldFov=70;
+  function canCalib(){document.getElementById('calib').hidden=!(gyro&&target);}
+  function calibrate(){ // l'oggetto vero è al centro del mirino: correggo la direzione
+    if(!gyro||!target||!M) return; const d=current(), t=locate(target,d,objects(d)), f=camera()[2];
+    if(!t||t[2]<=0) return say('hint',"Scegli un oggetto sopra l'orizzonte.");
+    if(elOf(t)>75) return say('hint','Troppo vicino allo zenit: scegline uno più basso.');
+    if(Math.abs(elOf(t)-elOf(f))>15) return say('hint',"Prima centra l'oggetto vero nel mirino.");
+    const fix=((azOf(t)-azOf(f)+540)%360)-180; manual-=fix; M=matrix(last[0]+offset+manual,last[1],last[2]); say('hint','Bussola allineata ✓'); draw();
+  }
+  async function camOn(on){
+    const v=document.getElementById('cam');
+    if(!on){ if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; v.hidden=true; v.srcObject=null; cv().classList.remove('see'); if(oldFov) fov=oldFov; return false; }
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      v.srcObject=stream; v.hidden=false; await v.play(); cv().classList.add('see'); oldFov=fov; fov=65; return true;
+    }catch(e){ say('hint','Fotocamera non disponibile o permesso negato.'); camOn(false); return false; }
+  }
+  function marks(){for(const b of document.querySelectorAll('[data-layer]')) b.classList.toggle('on', b.dataset.layer==='camera'?!!stream:!!layers[b.dataset.layer]);}
   function turn(t,f){ // cosa fare per centrare l'oggetto
     if(t[2]<=0) return "È sotto l'orizzonte adesso";
     const da=((azOf(t)-azOf(f)+540)%360)-180, de=elOf(t)-elOf(f), out=[];
@@ -162,6 +187,7 @@ const SkyMap=(()=>{
     for(const h of hits){const d=Math.hypot(h.p[0]-x,h.p[1]-y); if(d<36 && (!best||d<best.d)) best={d,...h};}
     if(!best){box.hidden=true; return;}
     const o=best.o, rows=[`Direzione ${dir(azOf(o.v))} (${Math.round(azOf(o.v))}°), altezza ${Math.round(elOf(o.v))}°`];
+    if(o.deep) rows.push('Oggetto del profondo cielo: cercalo con un binocolo, lontano dalle luci');
     if(o.m!==undefined) rows.push(`Stella · magnitudine ${o.m.toFixed(1)}`);
     if(o.body) rows.push(`Magnitudine ${o.mag.toFixed(1)} · distanza ${o.body==='Moon'?Math.round(o.au*149597871/1000)+' mila km':(o.au*149.6).toFixed(0)+' milioni di km'}`);
     if(o.body==='Moon') rows.push(`Illuminata al ${Math.round(o.phase*100)}% · ${Astronomy.MoonPhase(current())<180?'crescente':'calante'}`);
@@ -174,8 +200,9 @@ const SkyMap=(()=>{
   }
   function setScrub(f){ const a=+sel.start.t, b=+sel.end.t; selT=a+(b-a)*f; document.getElementById('animTime').textContent=hm(new Date(selT)); }
   function stop(){ clearInterval(playing); playing=null; document.getElementById('play').textContent='▶︎'; }
-  function clearSel(){ stop(); sel=null; document.getElementById('anim').hidden=true; }
+  function clearSel(){ stop(); sel=null; Countdown.set(null); document.getElementById('anim').hidden=true; }
   function init(p){
+    Object.assign(layers,store.get('layers')); // store è definito in app.js
     place=p; const c=cv(), touches=new Map(); let pinch=0;
     let down=null;
     c.onpointerdown=e=>{down=[e.clientX,e.clientY,Date.now()]; c.setPointerCapture(e.pointerId); touches.set(e.pointerId,[e.clientX,e.clientY]); pinch=0;};
@@ -194,6 +221,12 @@ const SkyMap=(()=>{
     $d('timebtn').onclick=()=>$d('timeDlg').showModal();
     $d('timenow').onclick=()=>{$d('nowbtn').onclick(); $d('timeDlg').close();};
     for(const b of document.querySelectorAll('[data-close]')) b.onclick=()=>b.closest('dialog').close();
+    $d('calib').onclick=calibrate; $d('bell').onclick=()=>Countdown.toggle();
+    $d('tonightbtn').onclick=async()=>{Tonight.show(place); $d('tonightDlg').showModal(); await Weather.load(place); if($d('tonightDlg').open) Tonight.show(place);};
+    $d('layerbtn').onclick=()=>{marks(); $d('layerDlg').showModal();};
+    for(const b of document.querySelectorAll('[data-layer]')) b.onclick=async()=>{const k=b.dataset.layer;
+      if(k==='camera'){const on=await camOn(!stream); if(on){$d('layerDlg').close(); if(!gyro) await toggleGyro();}} else{layers[k]=!layers[k]; store.set('layers',layers);} marks(); draw();};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden && stream){camOn(false); draw();}});
     const scrub=document.getElementById('scrub');
     scrub.oninput=()=>{stop(); setScrub(scrub.value/1000); draw();};
     document.getElementById('play').onclick=()=>{ if(playing) return stop(); if(+scrub.value>=1000) scrub.value=0;
@@ -207,6 +240,6 @@ const SkyMap=(()=>{
     setTime(d){when=d; clearSel(); document.getElementById('nowbtn').hidden=!d; draw();},
     select(p){stop(); sel=p; guide(null); say('hint','Premi ▶︎ o sposta il cursore per seguire il passaggio.'); when=null; document.getElementById('when').value='';
       document.getElementById('anim').hidden=false; document.getElementById('animName').textContent=p.train?'Starlink':nice(p.sat);
-      document.getElementById('scrub').value=0; setScrub(0); if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
+      document.getElementById('scrub').value=0; setScrub(0); Countdown.set(p); if(!gyro){az=p.top.az; alt=p.top.el;} document.getElementById('nowbtn').hidden=false; draw(); scrollTo(0,0);},
     matrix, _view(a,h){az=a; alt=h; draw();}};
 })();

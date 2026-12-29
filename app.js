@@ -56,7 +56,7 @@ function card(p){
     const go=el('button','','Mostra sulla mappa del cielo'); go.onclick=e=>{e.stopPropagation(); tab('sky'); SkyMap.select(p);};
     const cal=el('button','cal','📅 Aggiungi al calendario'); cal.onclick=e=>{e.stopPropagation(); const n=p.train?'Starlink':nice(p.sat);
       addToCalendar(`${n}: passaggio visibile`, p.start.t, p.end.t, `Da ${dir(p.start.az)} a ${dir(p.end.az)}, altezza massima ${Math.round(p.top.el)} gradi. Luogo: ${place.name}.`);};
-    x.append(chart(p),t,go,cal); d.append(x);
+    x.append(chart(p),t,go,cal,el('div','dim',photoTips(p))); d.append(x);
   };
   return d;
 }
@@ -87,7 +87,7 @@ async function refresh(){
       if(i%5===0){ $('status').textContent=`Calcolo ${i+1}/${sats.length}…`; await new Promise(r=>setTimeout(r)); if(me!==run) return; }
     }
     if(me!==run) return;
-    passes=group(passes);
+    passes=group(passes); window.PASSES=passes;
     await Weather.load(place); if(me!==run) return;
     $('status').textContent=`${passes.length} passaggi visibili · dati scaricati il ${new Date(Math.min(...data.map(d=>d.at))).toLocaleString('it-IT')}. Tocca un passaggio per la mappa.`+(age>3?` Attenzione: dati di ${Math.round(age)} giorni prima del periodo scelto, gli orari sono solo indicativi.`:'');
     let day='';
@@ -165,5 +165,8 @@ $('from').min=$('from').value=day(new Date());
 $('from').onchange=refresh;
 $('when').onchange=()=>SkyMap.setTime($('when').value?new Date($('when').value):null);
 Favs.init(()=>place,setPlace);
-SkyMap.init(place); refresh().then(savedInfo); savedInfo();
+SkyMap.init(place);
+refresh().then(()=>{savedInfo(); if($('tonightDlg').open) Tonight.show(place);}); savedInfo();
+// «Stasera in breve» si apre da solo una volta al giorno
+if(store.get('place') && store.get('tonight')!==new Date().toDateString()){store.set('tonight',new Date().toDateString()); $('tonightbtn').onclick();}
 if(!store.get('place')) openPlace();
